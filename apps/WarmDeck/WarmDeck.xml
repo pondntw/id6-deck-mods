@@ -1,0 +1,110 @@
+<?xml version='1.0' encoding='utf-8'?>
+<pluginApps>
+  <pluginApp applicationType="VehicleInformation" applicationWeight="206" text="WarmDeck">
+    <entryButton id="1" action="10">
+      <properties>
+        <property id="23" value="2" />
+      </properties>
+    </entryButton>
+    <actions>
+      <hmiAction id="10" target="100" />
+    </actions>
+    <models>
+      <imageIdModel id="65" imageId="58150" />
+      <raDataModel id="50" modelType="Richtext" />
+      <raDataModel id="51" modelType="Richtext" />
+      <raDataModel id="52" modelType="Richtext" />
+      <raDataModel id="53" modelType="Richtext" />
+      <raDataModel id="54" modelType="Richtext" />
+      <imageIdModel id="60" imageId="58100" />
+      <imageIdModel id="61" imageId="58100" />
+      <imageIdModel id="62" imageId="58100" />
+    </models>
+    <hmiStates>
+      <hmiState id="100" text="WarmDeck">
+        <components>
+          <image id="200" model="65">
+            <properties>
+              <property id="20" value="24" />
+              <property id="21" value="13" />
+              <property id="9" value="1168" />
+              <property id="10" value="424" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <image id="240" model="60">
+            <properties>
+              <property id="20" value="49" />
+              <property id="21" value="69" />
+              <property id="9" value="330" />
+              <property id="10" value="170" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <label id="230" model="50">
+            <properties>
+              <property id="20" value="152" />
+              <property id="21" value="181" />
+              <property id="9" value="220" />
+              <property id="10" value="46" />
+            </properties>
+          </label>
+          <image id="241" model="61">
+            <properties>
+              <property id="20" value="443" />
+              <property id="21" value="69" />
+              <property id="9" value="330" />
+              <property id="10" value="170" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <label id="231" model="51">
+            <properties>
+              <property id="20" value="546" />
+              <property id="21" value="181" />
+              <property id="9" value="220" />
+              <property id="10" value="46" />
+            </properties>
+          </label>
+          <image id="242" model="62">
+            <properties>
+              <property id="20" value="837" />
+              <property id="21" value="69" />
+              <property id="9" value="330" />
+              <property id="10" value="170" />
+              <property id="2" value="false" />
+              <property id="3" value="true" />
+            </properties>
+          </image>
+          <label id="232" model="52">
+            <properties>
+              <property id="20" value="940" />
+              <property id="21" value="181" />
+              <property id="9" value="220" />
+              <property id="10" value="46" />
+            </properties>
+          </label>
+          <label id="260" model="53">
+            <properties>
+              <property id="20" value="128" />
+              <property id="21" value="341" />
+              <property id="9" value="560" />
+              <property id="10" value="46" />
+            </properties>
+          </label>
+          <label id="261" model="54">
+            <properties>
+              <property id="20" value="714" />
+              <property id="21" value="341" />
+              <property id="9" value="450" />
+              <property id="10" value="46" />
+            </properties>
+          </label>
+        </components>
+      </hmiState>
+    </hmiStates>
+  </pluginApp>
+</pluginApps>
