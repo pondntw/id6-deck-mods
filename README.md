@@ -158,6 +158,7 @@ While parked, **hold the volume knob until the screen goes dark**. iDrive restar
 | `--host 169.254.x.x` | Head unit SSH address if it isn't the usual `169.254.199.99`. |
 | `--backup <folder>` | With `restore`: use this backup folder on the head unit. |
 | `--fingerprint SHA256:...` | Checks the host key automatically instead of asking. |
+| `--show-password` | Shows the password while you type, for terminals where hidden typing drops characters. |
 | `--force` | Installs even if a check fails. Not recommended. |
 
 Examples:
@@ -195,7 +196,7 @@ Restart iDrive (hold the volume knob) afterwards.
 | --- | --- |
 | `paramiko is missing` | Run step 2 again. |
 | Connection timed out or refused | Check that Bavarian SSH Client says SSH is enabled and that iDrive hasn't restarted since. Check that the computer has a `169.254.x.x` address on the ENET adapter. Try `--host` with the address Bavarian SSH Client shows. |
-| `Wrong password` | Make sure the keyboard is set to English. Nothing appears on screen while you type or paste. |
+| `Wrong password` | Make sure the keyboard is set to English. Nothing appears on screen while you type or paste. If the installer reports fewer characters than your password has, add `--show-password` to type it visibly. |
 | `iDrive framework: FAIL` | Your firmware isn't on the approved list, so these app programs may not work on it. Check the iDriveDeck project for support for your firmware. |
 | `Display: FAIL` | Your screen isn't a supported wide screen, or it couldn't be detected. If you know it's 1280 × 480, add `--display 1280x480`. |
 | `Connector IDs: FAIL` | Another app already uses the same ID. Remove that app first, or install only the other apps with `--apps`. |

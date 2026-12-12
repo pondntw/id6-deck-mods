@@ -64,8 +64,9 @@ def sha256(data):
 
 
 class HeadUnit:
-    def __init__(self, host, fingerprint=None):
+    def __init__(self, host, fingerprint=None, show_password=False):
         self.host = host
+        self.show_password = show_password
         self.transport = paramiko.Transport((host, 22))
         self.transport.start_client(timeout=15)
         key = self.transport.get_remote_server_key()
@@ -82,14 +83,18 @@ class HeadUnit:
 
     def _login(self):
         for attempt in range(3):
-            raw = getpass.getpass(f"root@{self.host} password (hidden, try {attempt + 1}/3): ")
+            if self.show_password:
+                raw = input(f"root@{self.host} password (VISIBLE, try {attempt + 1}/3): ")
+            else:
+                raw = getpass.getpass(f"root@{self.host} password (hidden, try {attempt + 1}/3): ")
             password = raw.replace("\x1b[200~", "").replace("\x1b[201~", "")
             password = "".join(c for c in password if c.isprintable()).strip()
             try:
                 self.transport.auth_password("root", password)
                 return
             except paramiko.AuthenticationException:
-                print("  Wrong password. Check that the keyboard is set to English.")
+                print(f"  Wrong password ({len(password)} characters received). Check that the keyboard is set to English."
+                      " If characters go missing, try --show-password.")
                 if not self.transport.is_active():
                     self.transport = paramiko.Transport((self.host, 22))
                     self.transport.start_client(timeout=15)
@@ -333,6 +338,7 @@ def main():
     p.add_argument("--reinstall", action="store_true", help="install even if the same version is already installed")
     p.add_argument("--backup", help="restore: backup folder on the head unit (default: newest from this installer)")
     p.add_argument("--fingerprint", help="expected SSH host key, e.g. SHA256:abc... (skips the yes prompt)")
+    p.add_argument("--show-password", action="store_true", help="show the password while typing (if hidden typing drops characters)")
     p.add_argument("--force", action="store_true", help="install even if a compatibility check fails (not recommended)")
     p.add_argument("--dry-run", action="store_true", help="show what would change without changing anything")
     args = p.parse_args()
@@ -351,7 +357,7 @@ def main():
         for name in app_files(app):
             if not (ROOT / "apps" / app / name).is_file():
                 sys.exit(f"Missing apps/{app}/{name}. Download the whole repository.")
-    hu = HeadUnit(args.host, args.fingerprint)
+    hu = HeadUnit(args.host, args.fingerprint, args.show_password)
     {"status": cmd_status, "install": cmd_install, "restore": cmd_restore}[args.command](hu, args)
 
 
