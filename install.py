@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Install, check or roll back the ID6 Deck Mods (HybridDeck, BoostDeck, WarmDeck).
+"""Install, check or remove the ID6 Deck Mods apps (HybridDeck, BoostDeck, WarmDeck, SportDeck).
 
 Runs from a computer connected to a parked car over wired ENET, with temporary SSH
-enabled on the NBT Evo head unit. Every file is backed up on the head unit first, and
-every upload is read back and compared before it goes live.
+enabled on the NBT Evo head unit. Before anything changes, the installer checks the
+head unit (QNX 6.5, approved iDrive framework pair, wide display, free connector IDs).
+Every app is uploaded to a staging folder and read back byte for byte. Only then is the
+old app folder moved to a backup and the new one moved into place.
 
-    python install.py status            # read-only: show what is on the car
-    python install.py install           # back up, upload, verify
-    python install.py restore           # put the last backup back
+    python install.py status            # read-only: checks and what is installed
+    python install.py install           # install or update the apps
+    python install.py restore           # undo the last install
 
 Run "python install.py -h" for all options.
 """
@@ -15,10 +17,14 @@ import argparse
 import base64
 import getpass
 import hashlib
+import ipaddress
+import json
+import re
 import shlex
 import sys
 import time
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 try:
     import paramiko
@@ -29,40 +35,32 @@ ROOT = Path(__file__).resolve().parent
 ID5 = "/var/opt/hmi/data/ID5"
 PLUGINS = f"{ID5}/Plugins"
 BACKUPS = f"{ID5}/PluginBackups"
-BACKUP_PREFIX = "id6-deck-mods-"
+PREFIX = "id6-deck-mods-"
 DEFAULT_HOST = "169.254.199.99"
+FRAMEWORK_DIRS = ("/opt/hmi/ID5/lib", "/net/hu-omap/fs/sda0/repository/istep/opt/hmi/ID5/lib",
+                  "/net/hu-omap/fs/sda0/opt/hmi/ID5/lib")
+FRAMEWORKS = ("libAppFramework.A.so", "libCoreFramework.A.so")
+SCREEN_CMD = "LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib /opt/sys/bin/LayerManagerControl get screen 0"
+WIDE_DISPLAYS = {(1280, 480), (1440, 540), (1920, 720)}
 
 APPS = {
-    "HybridDeck": {"worker": "hybriddeck-collector-qnx"},
-    "BoostDeck": {"worker": "boostdeck-collector-qnx"},
-    "WarmDeck": {"worker": "warmdeck-collector-qnx"},
+    "HybridDeck": {"worker": "hybriddeck-collector-qnx", "connector": "117"},
+    "BoostDeck": {"worker": "boostdeck-collector-qnx", "connector": "100"},
+    "WarmDeck": {"worker": "warmdeck-collector-qnx", "connector": "115"},
+    "SportDeck": {"worker": "sportdeck-collector-qnx", "connector": "244"},
 }
 
-# sha256 of the files shipped in the official ID6 Apps v0.7.6 packages.
-OFFICIAL = {
-    "HybridDeck/HybridDeck.xml": "1a7eade2fbdb97580acb565d1048eb6b5b649f0ddfb9e39d433a75f254d44d99",
-    "HybridDeck/HybridDeck_ALL_Images.zip": "f6d0d3d7f536f961d6bca249e9a2b897217fd050ac53bfb15676245e421bb6de",
-    "HybridDeck/hybriddeck-collector-qnx": "5988afa6e4faac0510ceb3dd745acd43ed2bf303b155c3f7a447e54e2c88bc9b",
-    "BoostDeck/BoostDeck.xml": "ea7a9086678983037b0c69e9b0501069a7f19fc0bfc360f73a2aa9cc77b727de",
-    "BoostDeck/BoostDeck_ALL_Images.zip": "2a6c603de6af4d891e72ac423b224b14456f2d8888205658eadf7558b84d70be",
-    "BoostDeck/boostdeck-collector-qnx": "b38a288a887980879318652c69004451b1ff012791bc41d45a4e0db544687acf",
-    "WarmDeck/WarmDeck.xml": "6ac337969c938e96f1382b47a19352dc55c755268991c6f03a017a069593ef56",
-    "WarmDeck/WarmDeck_ALL_Images.zip": "9918ec0783b5443080f6b834b5a3bee41e1bf69653fce953520dd3794afcfe1c",
-    "WarmDeck/warmdeck-collector-qnx": "c49d5accd27029f9b78c698b550349b3b239ba37e13449edd9054e2d3c0d384b",
-}
+
+def app_files(app):
+    return [f"{app}.manifest", f"lib{app}.so", f"{app}.xml", f"{app}_ALL_Images.zip", APPS[app]["worker"]]
+
+
+def local(app, name):
+    return (ROOT / "apps" / app / name).read_bytes()
 
 
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def app_files(app, parts):
-    files = []
-    if "look" in parts:
-        files += [f"{app}.xml", f"{app}_ALL_Images.zip"]
-    if "worker" in parts:
-        files.append(APPS[app]["worker"])
-    return files
 
 
 class HeadUnit:
@@ -129,14 +127,15 @@ class HeadUnit:
         return b"".join(out), b"".join(err).decode(errors="replace"), code
 
     def _find_hmi_node(self):
-        # On split NBT Evo units, SSH lands on one node and the HMI files live on hu-omap.
-        out, _, code = self.run("on -f hu-omap /bin/sh -c 'test -d " + PLUGINS + " && echo ok'", timeout=30)
+        # On split NBT Evo units SSH lands on the Jacinto node; the HMI files live on hu-omap.
+        probe = "/bin/sh -c " + shlex.quote(f"test -d {ID5} && echo ok")
+        out, _, code = self.run("on -f hu-omap " + probe, timeout=30)
         if code == 0 and out.strip() == b"ok":
             return "on -f hu-omap "
-        out, _, code = self.run("/bin/sh -c 'test -d " + PLUGINS + " && echo ok'", timeout=30)
+        out, _, code = self.run(probe, timeout=30)
         if code == 0 and out.strip() == b"ok":
             return ""
-        raise SystemExit(f"Cannot find {PLUGINS} on the head unit. Are the ID6 apps installed?")
+        raise SystemExit(f"Cannot find {ID5} on the head unit. Is this an NBT Evo with ID6?")
 
     def sh(self, script, stdin=b"", timeout=180, check=True):
         out, err, code = self.run(self.prefix + "/bin/sh -c " + shlex.quote(script), stdin, timeout)
@@ -148,140 +147,210 @@ class HeadUnit:
         out, code = self.sh(f"test -f {path} && cat {path}", check=False)
         return out if code == 0 else None
 
+    def listing(self, script):
+        return self.sh(script + " 2>/dev/null; true")[0].decode(errors="replace").split()
 
-def classify(rel, data):
-    if data is None:
-        return "missing"
-    digest = sha256(data)
-    if digest == OFFICIAL[rel]:
-        return "official v0.7.6"
-    if digest == sha256((ROOT / "apps" / rel).read_bytes()):
-        return "mod installed"
-    return "other version"
+
+# ------------------------------------------------------------------ checks
+def check_platform(hu):
+    info = hu.sh("uname -a", check=False)[0].decode(errors="replace").split()
+    ok = len(info) >= 4 and info[0] == "QNX" and info[2] == "6.5.0" and info[-1] == "armle"
+    return ok, " ".join(info) or "unknown"
+
+
+def check_frameworks(hu):
+    profiles = json.loads((ROOT / "compat" / "framework-profiles.json").read_text())
+    actual = []
+    for name in FRAMEWORKS:
+        data = next((d for d in (hu.read(f"{base}/{name}") for base in FRAMEWORK_DIRS) if d), None)
+        if data is None:
+            return False, f"cannot read {name}"
+        actual.append(sha256(data))
+    for version, row in profiles.items():
+        if not row.get("capture_only") and [row["app"], row["core"]] == actual:
+            return True, f"matches the approved {version} pair"
+    return False, "this iDrive framework pair is not on the approved list"
+
+
+def check_display(hu, manual):
+    out = hu.sh(SCREEN_CMD, check=False)[0]
+    m = re.search(rb"resolution:\s*x\s*=\s*([0-9]{2,4}),\s*y\s*=\s*([0-9]{2,4})", out, re.I)
+    found = (int(m.group(1)), int(m.group(2))) if m else None
+    if manual:
+        w, _, h = manual.partition("x")
+        chosen = (int(w), int(h))
+        if found and found != chosen:
+            return False, f"--display {manual} differs from the detected {found[0]}x{found[1]}"
+        found = chosen
+    if not found:
+        return False, "could not detect the display size (use --display 1280x480 if you know it)"
+    label = f"{found[0]}x{found[1]}"
+    if found not in WIDE_DISPLAYS:
+        return False, f"{label} is not supported; these layouts need a wide 8:3 display"
+    return True, label
+
+
+def check_connectors(hu, apps):
+    problems = []
+    for path in hu.listing(f"find {PLUGINS} -name '*.manifest' -type f"):
+        try:
+            root = ET.fromstring(hu.read(path) or b"")
+        except ET.ParseError:
+            continue
+        name = (root.findtext("name") or "").strip()
+        conn = (root.findtext("config/dependencies/pluginAppConnector/id") or "").strip()
+        for app in apps:
+            if conn == APPS[app]["connector"] and (name != app or path != f"{PLUGINS}/{app}/{app}.manifest"):
+                problems.append(f"connector {conn} needed by {app} is already used by {path}")
+    return not problems, "; ".join(problems) or "free"
+
+
+def run_checks(hu, args):
+    results = [("QNX 6.5 ARM head unit", *check_platform(hu)),
+               ("iDrive framework", *check_frameworks(hu)),
+               ("Display", *check_display(hu, args.display)),
+               ("Connector IDs", *check_connectors(hu, args.apps))]
+    print("\nCompatibility checks")
+    for name, ok, detail in results:
+        print(f"  {'OK  ' if ok else 'FAIL'} {name}: {detail}")
+    return all(ok for _, ok, _ in results)
+
+
+# ------------------------------------------------------------------ commands
+def app_state(hu, app):
+    if hu.sh(f"test -d {PLUGINS}/{app}", check=False)[1] != 0:
+        return "not installed"
+    same = [hu.read(f"{PLUGINS}/{app}/{n}") == local(app, n) for n in app_files(app)]
+    if all(same):
+        return "installed (this version)"
+    return "other version installed"
 
 
 def cmd_status(hu, args):
+    run_checks(hu, args)
+    print("\nApps")
     for app in args.apps:
-        print(f"\n{app}")
-        for name in app_files(app, ("look", "worker")):
-            rel = f"{app}/{name}"
-            print(f"  {name:32} {classify(rel, hu.read(f'{PLUGINS}/{rel}'))}")
-    out, _ = hu.sh(f"ls -d {BACKUPS}/{BACKUP_PREFIX}* 2>/dev/null; true")
-    names = out.decode().split()
+        print(f"  {app:11} {app_state(hu, app)}")
+    names = sorted(hu.listing(f"ls -d {BACKUPS}/{PREFIX}2*"))
     print("\nBackups made by this installer:" if names else "\nNo backups made by this installer yet.")
     for n in names:
         print("  " + n)
 
 
 def cmd_install(hu, args):
-    plan = []
+    if not run_checks(hu, args):
+        if not args.force:
+            raise SystemExit("\nStopped: a compatibility check failed. Nothing was changed.")
+        print("\n--force given: continuing despite the failed check.")
+    todo = []
     for app in args.apps:
-        if hu.sh(f"test -d {PLUGINS}/{app}", check=False)[1] != 0:
-            print(f"{app}: not installed on the car. Install it with the official ID6 Apps installer first. Skipping.")
-            continue
-        todo = []
-        for name in app_files(app, args.parts):
-            rel = f"{app}/{name}"
-            live = hu.read(f"{PLUGINS}/{rel}")
-            state = classify(rel, live)
-            if state == "mod installed":
-                print(f"{rel}: already installed.")
-            elif state == "official v0.7.6" or (args.force and live is not None):
-                todo.append((name, live, state))
-            else:
-                print(f"{rel}: {state}. This mod only replaces the official v0.7.6 files. Skipping {app}.")
-                todo = None
-                break
-        if todo:
-            plan.append((app, todo))
-    if not plan:
-        print("\nNothing to install.")
+        state = app_state(hu, app)
+        print(f"{app}: {state}")
+        if state != "installed (this version)" or args.reinstall:
+            todo.append(app)
+    if not todo:
+        print("\nEverything is already installed.")
         return
-    print("\nWill replace:")
-    for app, todo in plan:
-        for name, _, state in todo:
-            print(f"  {app}/{name}  ({state})")
+    print("\nWill install: " + ", ".join(todo))
     if args.dry_run:
-        print("\nDry run: nothing was changed.")
+        print("Dry run: nothing was changed.")
         return
 
-    backup = f"{BACKUPS}/{BACKUP_PREFIX}{time.strftime('%Y%m%d-%H%M%S')}"
-    for app, todo in plan:
-        live_dir = f"{PLUGINS}/{app}"
-        hu.sh(f"mkdir -p {backup}/{app}")
-        for name, live, _ in todo:
-            hu.sh(f"cp -p {live_dir}/{name} {backup}/{app}/{name}")
-            if hu.read(f"{backup}/{app}/{name}") != live:
-                raise SystemExit(f"Backup check failed for {app}/{name}. Nothing in {app} was replaced.")
-        for name, _, _ in todo:
-            data = (ROOT / "apps" / app / name).read_bytes()
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    stage, backup = f"{ID5}/{PREFIX}stage-{stamp}", f"{BACKUPS}/{PREFIX}{stamp}"
+    hu.sh(f"umask 022; mkdir -p {stage} {backup}")
+    # 1. stage every app and verify it byte for byte
+    for app in todo:
+        live, new = f"{PLUGINS}/{app}", f"{stage}/{app}"
+        hu.sh(f"umask 022; mkdir {new}")
+        for name in app_files(app):
+            data = local(app, name)
             mode = "755" if name == APPS[app]["worker"] else "644"
-            hu.sh(f"umask 022; rm -f {live_dir}/{name}.new; cat > {live_dir}/{name}.new; chmod {mode} {live_dir}/{name}.new",
-                  stdin=data)
-            if hu.read(f"{live_dir}/{name}.new") != data:
-                hu.sh(f"rm -f {live_dir}/*.new", check=False)
-                raise SystemExit(f"Upload check failed for {app}/{name}. Nothing in {app} was replaced.")
-            print(f"  staged {app}/{name}")
-        hu.sh("; ".join(f"mv {live_dir}/{n}.new {live_dir}/{n}" for n, _, _ in todo))
-        for name, _, _ in todo:
-            ok = hu.read(f"{live_dir}/{name}") == (ROOT / "apps" / app / name).read_bytes()
-            print(f"  {'OK  ' if ok else 'FAIL'} {app}/{name}")
-            if not ok:
-                raise SystemExit(f"Live file check failed. Run: python install.py restore --backup {backup}")
-    print(f"\nDone. Originals saved on the head unit in {backup}")
+            hu.sh(f"umask 022; cat > {new}/{name}; chmod {mode} {new}/{name}", stdin=data)
+            if hu.read(f"{new}/{name}") != data:
+                raise SystemExit(f"Upload check failed for {app}/{name}. Nothing was changed. Staging folder: {stage}")
+        # keep files the car already has that are not part of the app (for example gateway-ip.txt)
+        keep = " ".join(shlex.quote(n) for n in app_files(app))
+        hu.sh(f"test -d {live} || exit 0; for f in {live}/*; do n=${{f##*/}}; "
+              f"case \" {keep} \" in *\" $n \"*) ;; *) test -f \"$f\" && cp -p \"$f\" {new}/ ;; esac; done")
+        if args.gateway:
+            hu.sh(f"umask 022; echo {args.gateway} > {new}/gateway-ip.txt")
+        print(f"  staged and verified {app}")
+    # 2. swap folders: old one to the backup, new one into Plugins
+    hu.sh(f"mkdir -p {PLUGINS}")
+    for app in todo:
+        live = f"{PLUGINS}/{app}"
+        script = (f"if test -d {live}; then mv {live} {backup}/{app} || exit 1; else : > {backup}/{app}.absent; fi; "
+                  f"if ! mv {stage}/{app} {live}; then test -d {backup}/{app} && mv {backup}/{app} {live}; exit 1; fi")
+        hu.sh(script)
+        ok = all(hu.read(f"{live}/{n}") == local(app, n) for n in app_files(app))
+        print(f"  {'OK  ' if ok else 'FAIL'} {app} installed")
+        if not ok:
+            raise SystemExit(f"Live check failed. Run: python install.py restore --backup {backup}")
+    hu.sh(f"rmdir {stage}", check=False)
+    print(f"\nDone. Previous app folders saved on the head unit in {backup}")
     print("Restart iDrive while parked: hold the volume knob until the screen goes dark.")
 
 
 def cmd_restore(hu, args):
     backup = args.backup
     if not backup:
-        out, _ = hu.sh(f"ls -d {BACKUPS}/{BACKUP_PREFIX}* 2>/dev/null; true")
-        names = sorted(out.decode().split())
+        names = sorted(hu.listing(f"ls -d {BACKUPS}/{PREFIX}2*"))
         if not names:
             raise SystemExit("No backup made by this installer was found. Use --backup <folder on the head unit>.")
         backup = names[-1]
     print(f"Restoring from {backup}")
-    restored = 0
+    removed = f"{BACKUPS}/{PREFIX}removed-{time.strftime('%Y%m%d-%H%M%S')}"
     for app in args.apps:
-        out, _ = hu.sh(f"ls {backup}/{app} 2>/dev/null; true")
-        for name in out.decode().split():
-            if name not in app_files(app, ("look", "worker")):
-                continue
-            data = hu.read(f"{backup}/{app}/{name}")
-            live = f"{PLUGINS}/{app}/{name}"
-            if args.dry_run:
-                print(f"  would restore {app}/{name}")
-                continue
-            hu.sh(f"cp -p {backup}/{app}/{name} {live}.new && mv {live}.new {live}")
-            ok = hu.read(live) == data
-            print(f"  {'OK  ' if ok else 'FAIL'} {app}/{name}")
-            restored += ok
+        live = f"{PLUGINS}/{app}"
+        had = hu.sh(f"test -d {backup}/{app}", check=False)[1] == 0
+        absent = hu.sh(f"test -f {backup}/{app}.absent", check=False)[1] == 0
+        if not (had or absent):
+            continue
+        action = "put back the previous version" if had else "remove (it was not installed before)"
+        if args.dry_run:
+            print(f"  would {action}: {app}")
+            continue
+        hu.sh(f"mkdir -p {removed}; if test -d {live}; then mv {live} {removed}/{app} || exit 1; fi")
+        if had:
+            hu.sh(f"mv {backup}/{app} {live}")
+        else:
+            hu.sh(f"rm -f {backup}/{app}.absent")
+        print(f"  OK   {app}: {action}")
     if not args.dry_run:
-        print(f"\nRestored {restored} file(s). Restart iDrive while parked: hold the volume knob until the screen goes dark.")
+        hu.sh(f"rmdir {backup}", check=False)
+        print(f"\nThe removed version is kept in {removed}")
+        print("Restart iDrive while parked: hold the volume knob until the screen goes dark.")
 
 
 def main():
-    p = argparse.ArgumentParser(description="ID6 Deck Mods installer (HybridDeck, BoostDeck, WarmDeck).")
+    p = argparse.ArgumentParser(description="ID6 Deck Mods installer (HybridDeck, BoostDeck, WarmDeck, SportDeck).")
     p.add_argument("command", choices=["status", "install", "restore"])
     p.add_argument("--host", default=DEFAULT_HOST, help=f"head unit SSH address (default {DEFAULT_HOST})")
-    p.add_argument("--apps", default=",".join(APPS), help="comma-separated list, e.g. HybridDeck,WarmDeck")
-    p.add_argument("--look-only", action="store_true", help="install only the new look (XML + images)")
-    p.add_argument("--workers-only", action="store_true", help="install only the patched workers (no ENET needed)")
+    p.add_argument("--apps", default=",".join(APPS), help="comma-separated list, e.g. WarmDeck,SportDeck")
+    p.add_argument("--display", help="display size if it can't be detected, e.g. 1280x480")
+    p.add_argument("--gateway", help="write this diagnostic gateway IPv4 address to each app's gateway-ip.txt")
+    p.add_argument("--reinstall", action="store_true", help="install even if the same version is already installed")
     p.add_argument("--backup", help="restore: backup folder on the head unit (default: newest from this installer)")
     p.add_argument("--fingerprint", help="expected SSH host key, e.g. SHA256:abc... (skips the yes prompt)")
-    p.add_argument("--force", action="store_true", help="replace files even if they are not the official v0.7.6 ones")
+    p.add_argument("--force", action="store_true", help="install even if a compatibility check fails (not recommended)")
     p.add_argument("--dry-run", action="store_true", help="show what would change without changing anything")
     args = p.parse_args()
     args.apps = [a.strip() for a in args.apps.split(",") if a.strip()]
     unknown = [a for a in args.apps if a not in APPS]
     if unknown:
-        p.error(f"unknown app(s): {', '.join(unknown)}")
-    if args.look_only and args.workers_only:
-        p.error("use only one of --look-only and --workers-only")
-    args.parts = ("look",) if args.look_only else ("worker",) if args.workers_only else ("look", "worker")
-    for rel in OFFICIAL:
-        if not (ROOT / "apps" / rel).is_file():
-            sys.exit(f"Missing {ROOT / 'apps' / rel}. Download the whole repository.")
+        p.error(f"unknown app(s): {', '.join(unknown)}. Choose from {', '.join(APPS)}")
+    if args.display and not re.fullmatch(r"[0-9]{3,4}x[0-9]{3,4}", args.display):
+        p.error("--display must look like 1280x480")
+    if args.gateway:
+        try:
+            ipaddress.IPv4Address(args.gateway)
+        except ValueError:
+            p.error("--gateway must be an IPv4 address")
+    for app in APPS:
+        for name in app_files(app):
+            if not (ROOT / "apps" / app / name).is_file():
+                sys.exit(f"Missing apps/{app}/{name}. Download the whole repository.")
     hu = HeadUnit(args.host, args.fingerprint)
     {"status": cmd_status, "install": cmd_install, "restore": cmd_restore}[args.command](hu, args)
 

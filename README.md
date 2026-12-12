@@ -2,12 +2,20 @@
 
 **English** | [ภาษาไทย](README.th.md)
 
-Two mods for three [ID6 Apps](https://github.com/inotbarnacle/ID6_apps_prerelease) on BMW NBT Evo (iDrive 6) head units: **HybridDeck**, **BoostDeck** and **WarmDeck**.
+A complete, ready-to-install pack of four apps for BMW NBT Evo (iDrive 6) head units, with a new **"motorsport carbon"** look:
 
-1. **Readings without the ENET cable.** The official apps read the engine (DME) over the head unit's internal MOST diagnostic link when the ENET cable is unplugged, but the high-voltage battery (SME) and gearbox (EGS) readings only work over ENET. Small patches to the three data workers let them ask the SME and EGS over the same internal link. With the patches, HybridDeck works and BoostDeck and WarmDeck show transmission temperature while you drive, with no cable connected.
-2. **A new "motorsport carbon" look.** The three gauge screens get a carbon background, red accents, cut-corner cards and slanted segment bars. Settings screens and menus are unchanged.
+| App | Shows |
+| --- | --- |
+| **SportDeck** | Live engine power and torque, RPM, oil temperature, boost, oil pressure, coolant, and a G-force plot |
+| **BoostDeck** | Nine configurable gauges (boost, temperatures, timing, voltage, RPM, throttle and more) |
+| **WarmDeck** | Engine oil, coolant and transmission warm-up with targets, an estimated warm-up time and an RPM guide |
+| **HybridDeck** | Plug-in hybrid battery charge, power, health, voltage, current and temperatures |
 
-![The new look: WarmDeck, HybridDeck and BoostDeck](images/style-d-preview.png)
+The apps come from the open-source [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) project (formerly ID6 Apps), version **v0.7.20**. This pack keeps their programs exactly as released and replaces only the main gauge screen of each app: carbon background, red accents, cut-corner cards and slanted segment bars. Settings screens and menus are unchanged.
+
+You don't need to install anything from the original project first. The installer here checks the head unit and installs all four apps.
+
+![The new look: SportDeck, BoostDeck, WarmDeck and HybridDeck](images/style-d-preview.png)
 
 *Preview rendered on a computer with sample values. On the car, the value text uses the iDrive system font.*
 
@@ -17,8 +25,9 @@ Two mods for three [ID6 Apps](https://github.com/inotbarnacle/ID6_apps_prereleas
 - [What you need](#what-you-need)
 - [Install](#install)
 - [Check after installing](#check-after-installing)
+- [Using the apps](#using-the-apps)
 - [Installer options](#installer-options)
-- [Remove the mods / restore the originals](#remove-the-mods--restore-the-originals)
+- [Uninstall / restore the previous version](#uninstall--restore-the-previous-version)
 - [Troubleshooting](#troubleshooting)
 - [What exactly is changed](#what-exactly-is-changed)
 - [Building from source](#building-from-source)
@@ -26,31 +35,24 @@ Two mods for three [ID6 Apps](https://github.com/inotbarnacle/ID6_apps_prereleas
 
 ## Compatibility
 
-| | |
-| --- | --- |
-| Tested car | BMW F30 330e (plug-in hybrid) |
-| Head unit | NBT Evo, firmware NBTevo_Y22292I |
-| Screen | 1280 × 480 (wide, 8:3) |
-| ID6 Apps version | **v0.7.6** (installed with the official installer) |
-
-- The installer only replaces files that are byte-for-byte the official v0.7.6 files. If your apps are another version, it skips them and changes nothing.
-- The new look is drawn for the **1280 × 480** screen. Don't install it on narrower screens (the official installer uses compact layouts there). Use `--workers-only` to install only the no-cable patches.
-- The no-cable patches work only if your car's internal MOST link reaches the SME and EGS. This was verified on the tested car. On other cars, the worst case is that those readings show a dash when the cable is unplugged, as they do today.
-- HybridDeck is only useful on plug-in hybrids.
+- **Head unit:** NBT Evo running QNX 6.5 whose iDrive framework files match one of the pairs approved by iDriveDeck v0.7.20 ([compat/framework-profiles.json](compat/framework-profiles.json), from the iDriveDeck [compatibility matrix](https://github.com/inotbarnacle/iDriveDeck/blob/main/source/docs/COMPATIBILITY.md)). The installer checks this automatically and stops if your unit isn't listed.
+- **Display:** wide 8:3 screens: 1280 × 480, 1440 × 540 or 1920 × 720. The new look isn't made for the narrower 800 × 480 or 960 × 480 screens; the installer stops on those.
+- **Developed on:** BMW F30 330e, NBTevo_Y22292I, 1280 × 480.
+- **Readings depend on the car.** Values your car's control units don't report show `--`. HybridDeck is only useful on plug-in hybrids.
 
 ## What you need
 
-1. **The official ID6 Apps v0.7.6** with HybridDeck, the Dashboard package (BoostDeck) and WarmDeck already installed using the [official installer](https://github.com/inotbarnacle/ID6_apps_prerelease/blob/main/Installer.md). These mods change those apps and don't install them.
-2. **A wired ENET cable** (OBD-II to Ethernet) and a Windows or macOS computer with an Ethernet port or USB Ethernet adapter.
-3. **Python 3.8 or newer.** Download it from [python.org](https://www.python.org/downloads/). On Windows, tick **"Add python.exe to PATH"** in the installer.
-4. **Bavarian SSH Client** from [ssh.bavarian-aa.uk](https://ssh.bavarian-aa.uk/) to turn on temporary SSH on the head unit, the same as for the official installer.
-5. **The head unit root password.** It is the default password that the official ID6 Apps installer uses. You type it yourself when the installer asks, and it is never saved.
+1. **A wired ENET cable** (OBD-II to Ethernet) and a Windows or macOS computer with an Ethernet port or a USB Ethernet adapter.
+2. **Python 3.8 or newer** from [python.org](https://www.python.org/downloads/). On Windows, tick **"Add python.exe to PATH"** in the Python installer.
+3. **Bavarian SSH Client** from [ssh.bavarian-aa.uk](https://ssh.bavarian-aa.uk/) to turn on temporary SSH on the head unit.
+4. **The head unit root password.** It is the default password used by the official iDriveDeck installer. You type it yourself when asked; it is never saved.
+5. Optional but recommended: a battery charger connected to the car.
 
 ## Install
 
 ### 1. Download this repository
 
-Use **Code → Download ZIP** on GitHub and unzip it, or:
+On GitHub, choose **Code → Download ZIP** and unzip it, or run:
 
 ```
 git clone https://github.com/pondntw/id6-deck-mods.git
@@ -59,7 +61,7 @@ cd id6-deck-mods
 
 ### 2. Install the Python package
 
-Open a terminal (Windows: **PowerShell**; macOS: **Terminal**) in the `id6-deck-mods` folder:
+Open a terminal in the `id6-deck-mods` folder (Windows: **PowerShell**; macOS: **Terminal**).
 
 Windows:
 
@@ -73,27 +75,37 @@ macOS:
 python3 -m pip install -r requirements.txt
 ```
 
-On macOS, type `python3` wherever this guide says `python`.
+On macOS, type `python3` wherever this guide says `python`. On Windows, `py` also works in place of `python`.
 
 ### 3. Connect to the car
 
-1. Park, apply the parking brake, and switch the ignition on so iDrive is awake. Keep the car awake for the whole process. A battery charger is a good idea.
+1. Park, apply the parking brake and switch the ignition on so iDrive is awake. Keep it awake for the whole process.
 2. Plug the ENET cable into the OBD-II port and into the computer.
 3. Wait about a minute until the computer gets an automatic `169.254.x.x` address on that Ethernet adapter.
 
 ### 4. Enable temporary SSH
 
-Open Bavarian SSH Client and choose **Enable SSH**. Leave the IP field empty for automatic discovery. Wait until it says SSH is enabled. Temporary SSH lasts until iDrive restarts.
+Open Bavarian SSH Client and choose **Enable SSH**. Leave the IP field empty for automatic discovery. Wait until it reports that SSH is enabled. Temporary SSH lasts until iDrive restarts.
 
-### 5. Check what is on the car (read-only)
+### 5. Check the car (read-only)
 
 ```
 python install.py status
 ```
 
 1. The installer shows the head unit's SSH host key and asks you to confirm. Type `yes`.
-2. Type the root password. Nothing appears while you type, which is normal.
-3. Every file should show `official v0.7.6`. Any file marked `missing` or `other version` will be skipped during install.
+2. Type the root password. Nothing appears while you type; that's normal.
+3. It runs four checks and shows which apps are installed:
+
+```
+Compatibility checks
+  OK   QNX 6.5 ARM head unit: ...
+  OK   iDrive framework: matches the approved NBTevo_... pair
+  OK   Display: 1280x480
+  OK   Connector IDs: free
+```
+
+All four checks must say `OK` before you install. This command changes nothing.
 
 ### 6. Install
 
@@ -103,14 +115,13 @@ python install.py install
 
 The installer:
 
-1. shows which files it will replace,
-2. copies the current files into `/var/opt/hmi/data/ID5/PluginBackups/id6-deck-mods-<date-time>/` on the head unit and checks the copies,
-3. uploads each new file as a temporary `.new` file, reads it back and compares every byte,
-4. swaps the files into place only after all checks for that app pass, then checks the live files again.
+1. runs the same checks and stops without changing anything if one fails,
+2. uploads each app to a staging folder on the head unit, reads every file back and compares it byte for byte,
+3. keeps extra files from an existing app folder, such as `gateway-ip.txt`,
+4. moves any existing app folder to `/var/opt/hmi/data/ID5/PluginBackups/id6-deck-mods-<date-time>/`,
+5. moves the new app folder into place and checks the installed files again.
 
-If a check fails, that app is left unchanged and the installer stops. Note the backup folder it prints at the end.
-
-To see what would happen without changing anything, add `--dry-run`.
+Note the backup folder it prints at the end. Add `--dry-run` to see what would happen without changing anything.
 
 ### 7. Restart iDrive
 
@@ -118,35 +129,46 @@ While parked, **hold the volume knob until the screen goes dark**. iDrive restar
 
 ## Check after installing
 
-1. Open **My Vehicle → HybridDeck / BoostDeck / WarmDeck**. Each should show the new look with live values.
-2. Unplug the ENET cable and open the apps again, ideally with the engine running. HybridDeck values and the BoostDeck/WarmDeck transmission temperature should still update. Without the cable, updates are a bit slower.
-3. BoostDeck settings (units, bars/dials, gauge choice, alerts) are kept, because the mod doesn't touch the settings file.
+1. Open **My Vehicle**. SportDeck, BoostDeck, WarmDeck and HybridDeck should be listed.
+2. Open each app. It should show the new look and live values after a few seconds. Start the engine to see engine readings.
+3. Unplug the ENET cable and open the apps again. iDriveDeck v0.7.20 reads the car over the head unit's internal MOST link when the cable is unplugged, so most values keep updating, a little more slowly.
+
+## Using the apps
+
+- **SportDeck**
+  - Power and torque are live values. The engine control unit reports the actual engine torque several times a second, and power is calculated from torque and RPM. They are the combustion engine's figures; on a hybrid the electric motor's contribution isn't included.
+  - **OPTIONS**: choose the full scale of the power and torque bars, metric or imperial units, and reset the peak G.
+  - G-force comes from the stability control unit (DSC) or, if it doesn't answer, from the engine control unit. Whether a source is available depends on the car. If neither answers, the plot shows "Waiting for DSC".
+- **BoostDeck:** **OPTIONS → BoostDeck settings** chooses the gauges, units, bars or circular dials, and alerts. Bars are always red in this look, whatever accent colour is set.
+- **WarmDeck:** each arc turns from blue to orange to green when the fluid reaches its target (oil 85 °C, coolant 75 °C, transmission 40 °C).
+- **HybridDeck:** if readings pause, choose **OPTIONS → Refresh** to start them again.
 
 ## Installer options
 
 | Option | What it does |
 | --- | --- |
-| `status` | Read-only. Shows the state of every file and lists backups. |
-| `install` | Backs up, uploads, verifies and swaps in the mods. |
-| `restore` | Puts back the newest backup made by this installer. |
-| `--apps HybridDeck,WarmDeck` | Only these apps (default: all three). |
-| `--look-only` | Only the new look (XML layout and images). |
-| `--workers-only` | Only the no-cable patches (the data workers). Use this on narrower screens. |
+| `status` | Read-only. Runs the checks and shows what is installed and which backups exist. |
+| `install` | Checks, stages, verifies and installs the apps. Skips apps that are already this version. |
+| `restore` | Undoes the newest install made by this installer (see below). |
+| `--apps SportDeck,WarmDeck` | Only these apps (default: all four). |
 | `--dry-run` | Shows what would change and changes nothing. |
+| `--reinstall` | Installs again even if the same version is already installed. |
+| `--display 1280x480` | Display size, if the installer can't detect it. |
+| `--gateway 169.254.x.x` | Writes this diagnostic gateway address to each app's `gateway-ip.txt`. Normally not needed: the apps find the gateway themselves. |
 | `--host 169.254.x.x` | Head unit SSH address if it isn't the usual `169.254.199.99`. |
-| `--backup <folder>` | With `restore`: restore from this backup folder on the head unit. |
+| `--backup <folder>` | With `restore`: use this backup folder on the head unit. |
 | `--fingerprint SHA256:...` | Checks the host key automatically instead of asking. |
-| `--force` | Replaces files even if they are not the official v0.7.6 files. Not recommended. |
+| `--force` | Installs even if a check fails. Not recommended. |
 
 Examples:
 
 ```
-python install.py install --apps WarmDeck
-python install.py install --workers-only
+python install.py install --apps SportDeck
 python install.py install --dry-run
+python install.py restore --apps BoostDeck
 ```
 
-## Remove the mods / restore the originals
+## Uninstall / restore the previous version
 
 Enable temporary SSH again (steps 3–4), then:
 
@@ -154,7 +176,12 @@ Enable temporary SSH again (steps 3–4), then:
 python install.py restore
 ```
 
-This restores the newest backup made by this installer, checking every file. To use an older backup, run `python install.py status` to list them, then:
+For each app in the newest backup:
+
+- If the app was installed before, the previous version is put back.
+- If it wasn't installed before, it is removed.
+
+The version being taken out is kept in `PluginBackups/id6-deck-mods-removed-<date-time>/`, so nothing is deleted. To use an older backup, list them with `python install.py status`, then:
 
 ```
 python install.py restore --backup /var/opt/hmi/data/ID5/PluginBackups/id6-deck-mods-20261213-120000
@@ -162,66 +189,58 @@ python install.py restore --backup /var/opt/hmi/data/ID5/PluginBackups/id6-deck-
 
 Restart iDrive (hold the volume knob) afterwards.
 
-You can also reinstall the apps with the official ID6 Apps installer, which overwrites these mods.
-
 ## Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
 | `paramiko is missing` | Run step 2 again. |
-| Connection timed out / refused | Make sure Bavarian SSH Client says SSH is enabled and iDrive hasn't restarted since. Check that the computer has a `169.254.x.x` address on the ENET adapter. Try `--host` with the address Bavarian SSH Client shows. |
+| Connection timed out or refused | Check that Bavarian SSH Client says SSH is enabled and that iDrive hasn't restarted since. Check that the computer has a `169.254.x.x` address on the ENET adapter. Try `--host` with the address Bavarian SSH Client shows. |
 | `Wrong password` | Make sure the keyboard is set to English. Nothing appears on screen while you type or paste. |
-| `Cannot find /var/opt/hmi/data/ID5/Plugins` | The ID6 Apps aren't installed. Install them with the official installer first. |
-| A file shows `other version` | Your apps aren't the official v0.7.6 build. Update with the official installer to v0.7.6, then run this installer. |
-| The app shows a blank screen or the old look | Restart iDrive again. If it persists, run `python install.py restore`. |
-| Values show `--` without the cable | Your car's MOST link may not reach the SME/EGS. Plug the cable in to use those readings. |
-| You updated the ID6 Apps | The official installer overwrites these mods. Run `python install.py install` again; it only proceeds if the new files are v0.7.6. |
+| `iDrive framework: FAIL` | Your firmware isn't on the approved list, so these app programs may not work on it. Check the iDriveDeck project for support for your firmware. |
+| `Display: FAIL` | Your screen isn't a supported wide screen, or it couldn't be detected. If you know it's 1280 × 480, add `--display 1280x480`. |
+| `Connector IDs: FAIL` | Another app already uses the same ID. Remove that app first, or install only the other apps with `--apps`. |
+| An app doesn't appear in My Vehicle | Restart iDrive again. If it still doesn't appear, run `python install.py status` and `restore` if needed. |
+| A value shows `--` | That reading isn't available on your car or right now (for example, engine values with the engine off). |
+| You ran the official iDriveDeck installer afterwards | It replaces these apps with the official look. Run `python install.py install` again. |
 
 ## What exactly is changed
 
-Only these files inside `/var/opt/hmi/data/ID5/Plugins/` are replaced. Nothing else on the head unit, in the car's control units, or in the iDrive system files is changed.
+The installer only touches these four folders in `/var/opt/hmi/data/ID5/Plugins/`, plus its own staging and backup folders in `/var/opt/hmi/data/ID5/`. Nothing in the car's control units or in the iDrive system files is changed.
 
-| App | Files |
-| --- | --- |
-| HybridDeck | `HybridDeck.xml`, `HybridDeck_ALL_Images.zip`, `hybriddeck-collector-qnx` |
-| BoostDeck | `BoostDeck.xml`, `BoostDeck_ALL_Images.zip`, `boostdeck-collector-qnx` |
-| WarmDeck | `WarmDeck.xml`, `WarmDeck_ALL_Images.zip`, `warmdeck-collector-qnx` |
+| App | Files | Changed from iDriveDeck v0.7.20? |
+| --- | --- | --- |
+| each app | `<App>.manifest`, `lib<App>.so`, `*-collector-qnx` | No, official v0.7.20 files |
+| each app | `<App>.xml`, `<App>_ALL_Images.zip` | Yes: the main gauge screen's layout and pictures |
 
-- **Look (XML + images):** only the main gauge screen's layout and pictures. Every value the apps update keeps its ID, so the app programs (`lib*.so`) are unchanged. BoostDeck settings and alert screens are unchanged.
-- **Workers:** 13–18 bytes each. The read-only diagnostic requests are unchanged; only which control unit may use the internal MOST link changes. See [docs/PATCHES.md](docs/PATCHES.md) for every byte.
-- SHA-256 checksums of all files: [SHA256SUMS](SHA256SUMS).
+- Every value the apps update keeps its ID, so the app programs work with the new layout unchanged.
+- The top accent line is red when no accent colour has been chosen.
+- SHA-256 checksums of all files are in [SHA256SUMS](SHA256SUMS).
 
-> **Disclaimer.** Use at your own risk, only while parked, and keep the originals backed up. This project is not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT Evo are trademarks of BMW AG and are used here only to describe compatibility.
+> **Disclaimer.** Use at your own risk, only while parked, and keep the backups. This project is not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT Evo are trademarks of BMW AG and are used here only to describe compatibility.
 
 ## Building from source
 
-Everything in `apps/` can be rebuilt from the official v0.7.6 packages (`hybriddeck.zip`, `dashboard.zip`, `warmdeck.zip` in the ID6 Apps repository).
+The layouts and pictures in `apps/` can be rebuilt from the official iDriveDeck v0.7.20 packages `hybriddeck.zip`, `dashboard.zip`, `warmdeck.zip` and `sportdeck.zip`.
 
 ```
 python -m pip install pillow
 ```
 
-1. Unzip the three packages into one folder so that it contains `hybriddeck/HybridDeck`, `dashboard/BoostDeck` and `warmdeck/WarmDeck`.
-2. Rebuild the look. This needs the Arial Bold Italic font from Windows.
+1. Unzip the four packages into one folder so that it contains `hybriddeck/HybridDeck`, `dashboard/BoostDeck`, `warmdeck/WarmDeck` and `sportdeck/SportDeck`.
+2. Build. This needs the Arial Bold Italic font that comes with Windows.
 
    ```
    python tools/make_style_d.py <unzipped folder> build
    ```
 
-3. Rebuild the patched workers. The script checks the inputs are the official files and the outputs match `apps/`.
+3. Optional: render a computer preview of a built app with sample values.
 
    ```
-   python tools/patch_workers.py <unzipped folder>/hybriddeck/HybridDeck/hybriddeck-collector-qnx <unzipped folder>/dashboard/BoostDeck/boostdeck-collector-qnx <unzipped folder>/warmdeck/WarmDeck/warmdeck-collector-qnx -o build
-   ```
-
-4. Optional: render a computer preview of a built app with sample values.
-
-   ```
-   python tools/preview.py build/WarmDeck WarmDeck warm.png "50=48.0 °C" "51=71.0 °C" "52=22.0 °C"
+   python tools/preview.py build/SportDeck SportDeck sport.png "50=184 hp" "51=310 Nm" "54=4980 RPM"
    ```
 
 ## Credits and license
 
-- [ID6 Apps](https://github.com/inotbarnacle/ID6_apps_prerelease) by the ID6 Apps contributors (MIT). HybridDeck, BoostDeck and WarmDeck, their programs and data workers come from that project.
+- [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) (formerly ID6 Apps) by the iDriveDeck contributors, MIT License. SportDeck, BoostDeck, WarmDeck and HybridDeck, their programs, data workers and the approved firmware list come from that project.
 - **Ivan Hryhoriev** contributed the original WarmDeck prototype and warm-up dashboard design.
-- The look, installer and worker patches in this repository are released under the [MIT License](LICENSE).
+- The new look, the installer and the tools in this repository are released under the [MIT License](LICENSE).
