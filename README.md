@@ -11,7 +11,7 @@ A complete, ready-to-install pack of four apps for BMW NBT Evo (iDrive 6) head u
 | **WarmDeck** | Engine oil, coolant and transmission warm-up with targets, an estimated warm-up time and an RPM guide |
 | **HybridDeck** | Plug-in hybrid battery charge, power, health, voltage, current and temperatures |
 
-The apps come from the open-source [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) project (formerly ID6 Apps), version **v0.7.20**. This pack keeps their programs exactly as released and replaces only the main gauge screen of each app: carbon background, red accents, cut-corner cards and slanted segment bars. Settings screens and menus are unchanged.
+The apps come from the open-source [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) project (formerly ID6 Apps), version **v0.7.20**. This pack keeps their programs as released (except one small SportDeck fix so torque works on engine computers without OBD torque support; see [What exactly is changed](#what-exactly-is-changed)) and replaces only the main gauge screen of each app: carbon background, red accents, cut-corner cards and slanted segment bars. Settings screens and menus are unchanged.
 
 You don't need to install anything from the original project first. The installer here checks the head unit and installs all four apps.
 
@@ -136,7 +136,7 @@ While parked, **hold the volume knob until the screen goes dark**. iDrive restar
 ## Using the apps
 
 - **SportDeck**
-  - Power and torque are live values. The engine control unit reports the actual engine torque several times a second, and power is calculated from torque and RPM. They are the combustion engine's figures; on a hybrid the electric motor's contribution isn't included.
+  - Power and torque are live values. SportDeck reads the actual crankshaft torque from the engine control unit several times a second (the same quantity the car's own Sport Display uses), and power is calculated from torque and RPM. They are the combustion engine's figures; on a hybrid the electric motor's contribution isn't included.
   - **OPTIONS**: choose the full scale of the power and torque bars, metric or imperial units, and reset the peak G.
   - G-force comes from the stability control unit (DSC) or, if it doesn't answer, from the engine control unit. Whether a source is available depends on the car. If neither answers, the plot shows "Waiting for DSC".
 - **BoostDeck:** **OPTIONS → BoostDeck settings** chooses the gauges, units, bars or circular dials, and alerts. Bars are always red in this look, whatever accent colour is set.
@@ -210,7 +210,9 @@ The installer only touches these four folders in `/var/opt/hmi/data/ID5/Plugins/
 
 | App | Files | Changed from iDriveDeck v0.7.20? |
 | --- | --- | --- |
-| each app | `<App>.manifest`, `lib<App>.so`, `*-collector-qnx` | No, official v0.7.20 files |
+| each app | `<App>.manifest`, `lib<App>.so` | No, official v0.7.20 files |
+| HybridDeck, BoostDeck, WarmDeck | `*-collector-qnx` | No, official v0.7.20 files |
+| SportDeck | `sportdeck-collector-qnx` | Yes, a small change: torque comes from BMW data identifier 0x58BA (crankshaft torque) instead of OBD PIDs 0x62/0x63, which some engine computers such as the 330e's don't support. Torque, boost and oil pressure are read in one request, and G-force every 0.6 s, so values update several times faster without the ENET cable. See [tools/patch_sportdeck.py](tools/patch_sportdeck.py). |
 | each app | `<App>.xml`, `<App>_ALL_Images.zip` | Yes: the main gauge screen's layout and pictures |
 
 - Every value the apps update keeps its ID, so the app programs work with the new layout unchanged.

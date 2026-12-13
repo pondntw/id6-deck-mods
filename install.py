@@ -44,15 +44,15 @@ SCREEN_CMD = "LD_LIBRARY_PATH=/opt/sys/lib:/lib:/usr/lib /opt/sys/bin/LayerManag
 WIDE_DISPLAYS = {(1280, 480), (1440, 540), (1920, 720)}
 
 APPS = {
-    "HybridDeck": {"worker": "hybriddeck-collector-qnx", "connector": "117"},
-    "BoostDeck": {"worker": "boostdeck-collector-qnx", "connector": "100"},
-    "WarmDeck": {"worker": "warmdeck-collector-qnx", "connector": "115"},
-    "SportDeck": {"worker": "sportdeck-collector-qnx", "connector": "244"},
+    "HybridDeck": {"workers": ["hybriddeck-collector-qnx"], "connector": "117"},
+    "BoostDeck": {"workers": ["boostdeck-collector-qnx"], "connector": "100"},
+    "WarmDeck": {"workers": ["warmdeck-collector-qnx"], "connector": "115"},
+    "SportDeck": {"workers": ["sportdeck-collector-qnx"], "connector": "244"},
 }
 
 
 def app_files(app):
-    return [f"{app}.manifest", f"lib{app}.so", f"{app}.xml", f"{app}_ALL_Images.zip", APPS[app]["worker"]]
+    return [f"{app}.manifest", f"lib{app}.so", f"{app}.xml", f"{app}_ALL_Images.zip", *APPS[app]["workers"]]
 
 
 def local(app, name):
@@ -270,7 +270,7 @@ def cmd_install(hu, args):
         hu.sh(f"umask 022; mkdir {new}")
         for name in app_files(app):
             data = local(app, name)
-            mode = "755" if name == APPS[app]["worker"] else "644"
+            mode = "755" if name in APPS[app]["workers"] else "644"
             hu.sh(f"umask 022; cat > {new}/{name}; chmod {mode} {new}/{name}", stdin=data)
             if hu.read(f"{new}/{name}") != data:
                 raise SystemExit(f"Upload check failed for {app}/{name}. Nothing was changed. Staging folder: {stage}")
