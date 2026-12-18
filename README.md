@@ -11,7 +11,7 @@ A complete, ready-to-install pack of four apps for BMW NBT Evo (iDrive 6) head u
 | **WarmDeck** | Engine oil, coolant and transmission warm-up with targets, an estimated warm-up time and an RPM guide |
 | **HybridDeck** | Plug-in hybrid battery charge, power, health, voltage, current and temperatures |
 
-The apps come from the open-source [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) project (formerly ID6 Apps), version **v0.7.20**. This pack keeps their programs as released (except one small SportDeck fix so torque works on engine computers without OBD torque support; see [What exactly is changed](#what-exactly-is-changed)) and replaces only the main gauge screen of each app: carbon background, red accents, cut-corner cards and slanted segment bars. Settings screens and menus are unchanged.
+The apps come from the open-source [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) project (formerly ID6 Apps): SportDeck, WarmDeck and HybridDeck from version **v0.7.20**, and BoostDeck from **v0.7.6**, the last version with its own **Gauge color** menu. This pack keeps their programs as released, except small worker patches that make every app update faster and fix two readings (see [What exactly is changed](#what-exactly-is-changed)), and replaces only the main gauge screen of each app: carbon background, red accents, cut-corner cards and slanted segment bars. Settings screens and menus are unchanged.
 
 You don't need to install anything from the original project first. The installer here checks the head unit and installs all four apps.
 
@@ -139,7 +139,7 @@ While parked, **hold the volume knob until the screen goes dark**. iDrive restar
   - Power and torque are live values. SportDeck reads the actual crankshaft torque from the engine control unit several times a second (the same quantity the car's own Sport Display uses), and power is calculated from torque and RPM. They are the combustion engine's figures; on a hybrid the electric motor's contribution isn't included.
   - **OPTIONS**: choose the full scale of the power and torque bars, metric or imperial units, and reset the peak G.
   - G-force comes from the stability control unit (DSC) or, if it doesn't answer, from the engine control unit. Whether a source is available depends on the car. If neither answers, the plot shows "Waiting for DSC".
-- **BoostDeck:** **OPTIONS → BoostDeck settings** chooses the gauges, units, bars or circular dials, and alerts. Bars are always red in this look, whatever accent colour is set.
+- **BoostDeck:** **OPTIONS → BoostDeck settings** chooses the gauges, units, bars or circular dials, alerts and the **Gauge color** (8 colours or Multicolor). The carbon look draws the bars in every Gauge color.
 - **WarmDeck:** each arc turns from blue to orange to green when the fluid reaches its target (oil 85 °C, coolant 75 °C, transmission 40 °C).
 - **HybridDeck:** if readings pause, choose **OPTIONS → Refresh** to start them again.
 
@@ -208,10 +208,12 @@ Restart iDrive (hold the volume knob) afterwards.
 
 The installer only touches these four folders in `/var/opt/hmi/data/ID5/Plugins/`, plus its own staging and backup folders in `/var/opt/hmi/data/ID5/`. Nothing in the car's control units or in the iDrive system files is changed.
 
-| App | Files | Changed from iDriveDeck v0.7.20? |
+| App | Files | Changed from the official release? |
 | --- | --- | --- |
-| each app | `<App>.manifest`, `lib<App>.so` | No, official v0.7.20 files |
-| HybridDeck, BoostDeck, WarmDeck | `*-collector-qnx` | No, official v0.7.20 files |
+| SportDeck, WarmDeck, HybridDeck | `<App>.manifest`, `lib<App>.so` | No, official v0.7.20 files |
+| BoostDeck | `BoostDeck.manifest`, `libBoostDeck.so` | No, official v0.7.6 files |
+| WarmDeck, HybridDeck | `*-collector-qnx` | Yes: shorter pauses between readings (WarmDeck 1 s → 250 ms, HybridDeck 300 ms → 40 ms). WarmDeck also reads only over the head unit's internal MOST link, like SportDeck, because the official worker left this car's gateway refusing connections. See [docs/PATCHES.md](docs/PATCHES.md). |
+| BoostDeck | `boostdeck-collector-qnx` | Yes: live OBD values (RPM, speed, load, MAP, MAF, throttle, pedal) every 160 ms instead of 2 s, as v0.7.20 does. Also, v0.7.6 only lets the engine computer use the head unit's internal MOST link, so without the ENET cable the transmission temperature was missing. The patch lets the gearbox use it too. See [docs/PATCHES.md](docs/PATCHES.md) and [tools/patch_workers.py](tools/patch_workers.py). |
 | SportDeck | `sportdeck-collector-qnx` | Yes, a small change: torque comes from BMW data identifier 0x58BA (crankshaft torque) instead of OBD PIDs 0x62/0x63, which some engine computers such as the 330e's don't support. Torque, boost and oil pressure are read in one request, and G-force every 0.6 s, so values update several times faster without the ENET cable. See [tools/patch_sportdeck.py](tools/patch_sportdeck.py). |
 | each app | `<App>.xml`, `<App>_ALL_Images.zip` | Yes: the main gauge screen's layout and pictures |
 
@@ -223,17 +225,18 @@ The installer only touches these four folders in `/var/opt/hmi/data/ID5/Plugins/
 
 ## Building from source
 
-The layouts and pictures in `apps/` can be rebuilt from the official iDriveDeck v0.7.20 packages `hybriddeck.zip`, `dashboard.zip`, `warmdeck.zip` and `sportdeck.zip`.
+The layouts and pictures in `apps/` can be rebuilt from the official packages: `hybriddeck.zip`, `warmdeck.zip` and `sportdeck.zip` from iDriveDeck v0.7.20, and `dashboard.zip` from ID6 Apps v0.7.6 for BoostDeck. BoostDeck v0.7.6 has no iDrive menu preview picture, so the third argument copies the one from the v0.7.20 `dashboard.zip`.
 
 ```
 python -m pip install pillow
 ```
 
-1. Unzip the four packages into one folder so that it contains `hybriddeck/HybridDeck`, `dashboard/BoostDeck`, `warmdeck/WarmDeck` and `sportdeck/SportDeck`.
-2. Build. This needs the Arial Bold Italic font that comes with Windows.
+1. Unzip the three v0.7.20 packages into one folder so that it contains `hybriddeck/HybridDeck`, `warmdeck/WarmDeck` and `sportdeck/SportDeck`, and the v0.7.6 `dashboard.zip` into another folder so that it contains `dashboard/BoostDeck`.
+2. Build. This needs the Arial Bold Italic font that comes with Windows. Use `build/SportDeck`, `build/WarmDeck` and `build/HybridDeck` from the first command, and `build076/BoostDeck` from the second.
 
    ```
-   python tools/make_style_d.py <unzipped folder> build
+   python tools/make_style_d.py <v0.7.20 folder> build
+   python tools/make_style_d_v076.py <v0.7.6 folder> build076 <v0.7.20 dashboard>/BoostDeck/BoostDeck_ALL_Images.zip
    ```
 
 3. Optional: render a computer preview of a built app with sample values.

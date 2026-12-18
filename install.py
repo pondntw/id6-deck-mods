@@ -50,13 +50,24 @@ APPS = {
     "SportDeck": {"workers": ["sportdeck-collector-qnx"], "connector": "244"},
 }
 
+# Extra apps kept only on this computer: local-apps/<App>.json next to a local-apps/<App>/ folder.
+# The JSON gives "connector" and "workers", and optionally "check" (a read-only shell check on the head unit
+# that prints a reason and exits non-zero to stop) and "prepare" (shell run on the head unit just before install).
+LOCAL_APPS = ROOT / "local-apps"
+for _cfg in sorted(LOCAL_APPS.glob("*.json")) if LOCAL_APPS.is_dir() else []:
+    APPS[_cfg.stem] = dict(json.loads(_cfg.read_text()), dir=LOCAL_APPS / _cfg.stem)
+
+
+def app_dir(app):
+    return APPS[app].get("dir", ROOT / "apps" / app)
+
 
 def app_files(app):
     return [f"{app}.manifest", f"lib{app}.so", f"{app}.xml", f"{app}_ALL_Images.zip", *APPS[app]["workers"]]
 
 
 def local(app, name):
-    return (ROOT / "apps" / app / name).read_bytes()
+    return (app_dir(app) / name).read_bytes()
 
 
 def sha256(data):
@@ -215,6 +226,10 @@ def run_checks(hu, args):
                ("iDrive framework", *check_frameworks(hu)),
                ("Display", *check_display(hu, args.display)),
                ("Connector IDs", *check_connectors(hu, args.apps))]
+    for app in args.apps:
+        if APPS[app].get("check"):
+            out, code = hu.sh(APPS[app]["check"], check=False)
+            results.append((f"{app} check", code == 0, out.decode(errors="replace").strip() or "OK"))
     print("\nCompatibility checks")
     for name, ok, detail in results:
         print(f"  {'OK  ' if ok else 'FAIL'} {name}: {detail}")
@@ -261,6 +276,9 @@ def cmd_install(hu, args):
         print("Dry run: nothing was changed.")
         return
 
+    for app in todo:
+        if APPS[app].get("prepare"):
+            hu.sh(APPS[app]["prepare"])
     stamp = time.strftime("%Y%m%d-%H%M%S")
     stage, backup = f"{ID5}/{PREFIX}stage-{stamp}", f"{BACKUPS}/{PREFIX}{stamp}"
     hu.sh(f"umask 022; mkdir -p {stage} {backup}")
@@ -355,8 +373,8 @@ def main():
             p.error("--gateway must be an IPv4 address")
     for app in APPS:
         for name in app_files(app):
-            if not (ROOT / "apps" / app / name).is_file():
-                sys.exit(f"Missing apps/{app}/{name}. Download the whole repository.")
+            if not (app_dir(app) / name).is_file():
+                sys.exit(f"Missing {app_dir(app) / name}. Download the whole repository.")
     hu = HeadUnit(args.host, args.fingerprint, args.show_password)
     {"status": cmd_status, "install": cmd_install, "restore": cmd_restore}[args.command](hu, args)
 

@@ -11,8 +11,8 @@
 | **WarmDeck** | ความอุ่นของน้ำมันเครื่อง น้ำหล่อเย็น และน้ำมันเกียร์เทียบกับค่าเป้าหมาย พร้อมเวลาโดยประมาณจนเครื่องอุ่นและรอบที่แนะนำ |
 | **HybridDeck** | แบตเตอรี่ของรถปลั๊กอินไฮบริด: ระดับประจุ กำลังไฟ สุขภาพแบต แรงดัน กระแส และอุณหภูมิ |
 
-แอปทั้งหมดมาจากโปรเจกต์โอเพนซอร์ส [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) (ชื่อเดิม ID6 Apps) เวอร์ชัน **v0.7.20**
-- ตัวโปรแกรมของแอปเป็นไฟล์ทางการ ยกเว้น SportDeck ที่แก้นิดเดียวให้อ่านแรงบิดได้บนรถที่ไม่รองรับคำขอแบบ OBD (ดู[ชุดนี้เปลี่ยนอะไรบ้าง](#ชุดนี้เปลี่ยนอะไรบ้าง))
+แอปทั้งหมดมาจากโปรเจกต์โอเพนซอร์ส [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck) (ชื่อเดิม ID6 Apps): SportDeck, WarmDeck และ HybridDeck เวอร์ชัน **v0.7.20** ส่วน BoostDeck ใช้เวอร์ชัน **v0.7.6** ซึ่งเป็นเวอร์ชันสุดท้ายที่มีเมนู **Gauge color** ในตัวแอป
+- ตัวโปรแกรมของแอปเป็นไฟล์ทางการ ยกเว้นตัวดึงข้อมูลที่แก้นิดเดียวให้ทุกแอปอัปเดตเร็วขึ้น และแก้การอ่านค่า 2 จุด (ดู[ชุดนี้เปลี่ยนอะไรบ้าง](#ชุดนี้เปลี่ยนอะไรบ้าง))
 - ที่เปลี่ยนคือหน้าเกจหลักของแต่ละแอป: พื้นลายคาร์บอน จุดเน้นสีแดง การ์ดตัดมุม และแถบเกจเป็นช่องเฉียง
 - หน้าตั้งค่าและเมนูยังเหมือนเดิม
 
@@ -143,7 +143,7 @@ python install.py install
   - เป็นค่าของเครื่องยนต์สันดาปเท่านั้น สำหรับรถไฮบริดจะไม่รวมกำลังจากมอเตอร์ไฟฟ้า
   - ที่ **OPTIONS** เลือกค่าเต็มสเกลของแถบแรงม้าและแรงบิด เลือกหน่วยเมตริกหรืออิมพีเรียล และรีเซ็ตค่า G สูงสุดได้
   - G-force อ่านจากกล่องควบคุมการทรงตัว (DSC) ถ้า DSC ไม่ตอบจะอ่านจากกล่องเครื่องยนต์แทน รถแต่ละรุ่นมีให้อ่านไม่เหมือนกัน ถ้าไม่มีกล่องไหนตอบเลย กราฟจะขึ้น "Waiting for DSC"
-- **BoostDeck:** **OPTIONS → BoostDeck settings** ใช้เลือกเกจ หน่วย แบบแถบหรือหน้าปัดวงกลม และการแจ้งเตือน แถบในธีมนี้เป็นสีแดงเสมอ ไม่ว่าจะตั้งสีเน้น (accent) ไว้สีอะไร
+- **BoostDeck:** **OPTIONS → BoostDeck settings** ใช้เลือกเกจ หน่วย แบบแถบหรือหน้าปัดวงกลม การแจ้งเตือน และ **Gauge color** (8 สี หรือ Multicolor) ธีมคาร์บอนวาดแถบไว้ครบทุกสีของ Gauge color
 - **WarmDeck:** โค้งแต่ละอันเปลี่ยนจากสีฟ้า เป็นส้ม แล้วเป็นเขียวเมื่อถึงอุณหภูมิเป้าหมาย (น้ำมันเครื่อง 85 °C, น้ำหล่อเย็น 75 °C, น้ำมันเกียร์ 40 °C)
 - **HybridDeck:** ถ้าค่าหยุดอัปเดต ให้กด **OPTIONS → Refresh** เพื่อเริ่มอ่านใหม่
 
@@ -214,8 +214,10 @@ python install.py restore --backup /var/opt/hmi/data/ID5/PluginBackups/id6-deck-
 
 | แอป | ไฟล์ | ต่างจาก iDriveDeck v0.7.20 ไหม |
 | --- | --- | --- |
-| ทุกแอป | `<App>.manifest`, `lib<App>.so` | ไม่ต่าง เป็นไฟล์ทางการ v0.7.20 |
-| HybridDeck, BoostDeck, WarmDeck | `*-collector-qnx` | ไม่ต่าง เป็นไฟล์ทางการ v0.7.20 |
+| SportDeck, WarmDeck, HybridDeck | `<App>.manifest`, `lib<App>.so` | ไม่ต่าง เป็นไฟล์ทางการ v0.7.20 |
+| BoostDeck | `BoostDeck.manifest`, `libBoostDeck.so` | ไม่ต่าง เป็นไฟล์ทางการ v0.7.6 |
+| WarmDeck, HybridDeck | `*-collector-qnx` | ต่าง: ลดเวลาพักระหว่างการอ่าน (WarmDeck 1 วินาที → 250 ms, HybridDeck 300 ms → 40 ms) และ WarmDeck อ่านผ่านลิงก์ภายใน (MOST) อย่างเดียวแบบ SportDeck เพราะตัวทางการทำให้เกตเวย์ของรถคันนี้ปฏิเสธการเชื่อมต่อ ดู [docs/PATCHES.md](docs/PATCHES.md) |
+| BoostDeck | `boostdeck-collector-qnx` | ต่าง: ค่าสด (รอบเครื่อง ความเร็ว โหลด MAP MAF ลิ้นปีกผีเสื้อ คันเร่ง) อ่านทุก 160 ms แทน 2 วินาที แบบเดียวกับ v0.7.20 และ v0.7.6 ให้เฉพาะกล่องเครื่องใช้ลิงก์ MOST ภายในหัวจอ ตอนไม่เสียบสาย ENET อุณหภูมิน้ำมันเกียร์จึงไม่ขึ้น แพตช์นี้เปิดให้กล่องเกียร์ใช้ได้ด้วย ดู [docs/PATCHES.md](docs/PATCHES.md) และ [tools/patch_workers.py](tools/patch_workers.py) |
 | SportDeck | `sportdeck-collector-qnx` | ต่างเล็กน้อย: อ่านแรงบิดจาก data identifier 0x58BA ของ BMW (แรงบิดที่เพลาข้อเหวี่ยง) แทน OBD PID 0x62/0x63 ที่กล่องเครื่องบางรุ่น เช่นของ 330e ไม่รองรับ อ่านแรงบิด บูสต์ และแรงดันน้ำมันเครื่องในคำขอเดียว และอ่าน G-force ทุก 0.6 วินาที ค่าจึงอัปเดตเร็วขึ้นหลายเท่าตอนไม่เสียบสาย ENET ดู [tools/patch_sportdeck.py](tools/patch_sportdeck.py) |
 | ทุกแอป | `<App>.xml`, `<App>_ALL_Images.zip` | ต่าง: layout และรูปของหน้าเกจหลัก |
 
@@ -227,17 +229,18 @@ python install.py restore --backup /var/opt/hmi/data/ID5/PluginBackups/id6-deck-
 
 ## สร้างไฟล์เองจากต้นฉบับ
 
-layout และรูปใน `apps/` สร้างใหม่ได้จากแพ็กเกจทางการ iDriveDeck v0.7.20 ได้แก่ `hybriddeck.zip`, `dashboard.zip`, `warmdeck.zip` และ `sportdeck.zip`
+layout และรูปใน `apps/` สร้างใหม่ได้จากแพ็กเกจทางการ ได้แก่ `hybriddeck.zip`, `warmdeck.zip` และ `sportdeck.zip` ของ iDriveDeck v0.7.20 และ `dashboard.zip` ของ ID6 Apps v0.7.6 สำหรับ BoostDeck ซึ่งไม่มีรูป preview ในเมนู iDrive ตัวที่สามจึงคัดรูป preview มาจาก `dashboard.zip` ของ v0.7.20
 
 ```
 python -m pip install pillow
 ```
 
-1. แตกไฟล์ทั้ง 4 แพ็กเกจไว้ในโฟลเดอร์เดียวกัน ให้ข้างในมี `hybriddeck/HybridDeck`, `dashboard/BoostDeck`, `warmdeck/WarmDeck` และ `sportdeck/SportDeck`
-2. สร้างไฟล์ ต้องมีฟอนต์ Arial Bold Italic ที่มากับ Windows
+1. แตกแพ็กเกจ v0.7.20 ทั้ง 3 ตัวไว้ในโฟลเดอร์เดียวกัน ให้ข้างในมี `hybriddeck/HybridDeck`, `warmdeck/WarmDeck` และ `sportdeck/SportDeck` และแตก `dashboard.zip` ของ v0.7.6 ไว้อีกโฟลเดอร์ ให้ข้างในมี `dashboard/BoostDeck`
+2. สร้างไฟล์ ต้องมีฟอนต์ Arial Bold Italic ที่มากับ Windows ใช้ `build/SportDeck`, `build/WarmDeck`, `build/HybridDeck` จากคำสั่งแรก และ `build076/BoostDeck` จากคำสั่งที่สอง
 
    ```
-   python tools/make_style_d.py <โฟลเดอร์ที่แตกไว้> build
+   python tools/make_style_d.py <โฟลเดอร์ v0.7.20> build
+   python tools/make_style_d_v076.py <โฟลเดอร์ v0.7.6> build076 <dashboard v0.7.20>/BoostDeck/BoostDeck_ALL_Images.zip
    ```
 
 3. ไม่บังคับ: ดูภาพจำลองของแอปที่สร้างแล้วด้วยค่าตัวอย่าง
